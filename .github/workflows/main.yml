@@ -11,37 +11,50 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - run: unzip -q PocketFish.zip
+      - name: Extract project
+        run: |
+          unzip -q PocketFish.zip -d extracted
+          find extracted -name settings.gradle.kts -o -name settings.gradle
 
-      - uses: actions/setup-java@v4
+      - name: Find project directory
+        run: |
+          PROJECT_DIR=$(dirname "$(find extracted -name settings.gradle.kts -o -name settings.gradle | head -n 1)")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          test -n "$PROJECT_DIR"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
+      - name: Setup Android
+        uses: android-actions/setup-android@v3
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
 
-      - name: Tests
-        continue-on-error: true
-        working-directory: PocketFish
+      - name: Run tests
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle testDebugUnitTest --no-daemon
 
-      - name: Build
-        working-directory: PocketFish
+      - name: Build APK
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle assembleRelease --no-daemon
 
-      - run: cp PocketFish/app/build/outputs/apk/release/app-release.apk PocketFish.apk
+      - name: Prepare APK
+        run: |
+          cp "$PROJECT_DIR/app/build/outputs/apk/release/app-release.apk" PocketFish.apk
 
-      - uses: softprops/action-gh-release@v2
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: PocketFish ${{ github.run_number }}
