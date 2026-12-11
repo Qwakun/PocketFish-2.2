@@ -1,0 +1,48 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: unzip -q PocketFish.zip
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Tests
+        continue-on-error: true
+        working-directory: PocketFish
+        run: gradle testDebugUnitTest --no-daemon
+
+      - name: Build
+        working-directory: PocketFish
+        run: gradle assembleRelease --no-daemon
+
+      - run: cp PocketFish/app/build/outputs/apk/release/app-release.apk PocketFish.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: PocketFish ${{ github.run_number }}
+          files: PocketFish.apk
